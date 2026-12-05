@@ -50,7 +50,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       checkAutomatically: 'ON_LOAD',
       fallbackToCacheTimeout: 0,
       codeSigningCertificate: './certs/certificate.pem',
-      codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
+      codeSigningMetadata: { keyid: 'main-4096', alg: 'rsa-v1_5-sha256' },
     },
     extra: { ...config.extra, gitCommit: process.env.GIT_COMMIT || gitCommit() },
   });

@@ -1,4 +1,11 @@
-import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  verify,
+} from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,6 +13,7 @@ import { UpdateManifest } from '@sem/contracts';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { SIGNING_KEY_ID, warnIfWeakKey } from './updates.js';
 
 const RUNTIME = 'runtime-1';
 const headers = {
@@ -42,7 +50,7 @@ beforeAll(async () => {
   await writeFile(path.join(root, 'secret.txt'), 'outside');
   await symlink(path.join(root, 'secret.txt'), path.join(dir, 'link.txt'));
 
-  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 4096 });
   keyPath = path.join(root, 'key.pem');
   await writeFile(keyPath, privateKey.export({ type: 'pkcs8', format: 'pem' }));
   publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -102,9 +110,10 @@ describe('GET /api/updates/manifest', () => {
       fileExtension: '.png',
     });
 
-    const signature = /expo-signature: sig="([^"]+)", keyid="main", alg="rsa-v1_5-sha256"/.exec(
-      partHeaders,
-    )?.[1];
+    const signature =
+      /expo-signature: sig="([^"]+)", keyid="main-4096", alg="rsa-v1_5-sha256"/.exec(
+        partHeaders,
+      )?.[1];
     expect(signature).toBeDefined();
     expect(
       verify(
@@ -225,5 +234,25 @@ describe('GET /api/updates/assets/*', () => {
 
     expect(response.statusCode).toBe(404);
     await server.close();
+  });
+});
+
+describe('signing key', () => {
+  it('uses the key id configured in the app', () => {
+    const config = readFileSync(path.resolve(__dirname, '../../mobile/app.config.ts'), 'utf8');
+    expect(/codeSigningMetadata: \{ keyid: '([^']+)'/.exec(config)?.[1]).toBe(SIGNING_KEY_ID);
+  });
+
+  it('warns for a 2048-bit key but not for 4096 bits', () => {
+    const weak = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
+    const strong = createPrivateKey(readFileSync(keyPath));
+    const messages: string[] = [];
+    const log = { warn: (message: string) => messages.push(message) };
+
+    warnIfWeakKey(strong, log);
+    expect(messages).toEqual([]);
+    warnIfWeakKey(weak, log);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('2048');
   });
 });
