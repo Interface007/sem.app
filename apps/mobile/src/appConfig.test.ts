@@ -78,7 +78,7 @@ describe('resolved Expo config updates', () => {
   it('requires code signing with the committed certificate', () => {
     const { updates } = resolveWith('https://sem.example.org');
     expect(updates?.codeSigningCertificate).toBe('./certs/certificate.pem');
-    expect(updates?.codeSigningMetadata).toEqual({ keyid: 'main', alg: 'rsa-v1_5-sha256' });
+    expect(updates?.codeSigningMetadata).toEqual({ keyid: 'main-4096', alg: 'rsa-v1_5-sha256' });
     expect(existsSync(resolve(root, updates?.codeSigningCertificate as string))).toBe(true);
   });
 

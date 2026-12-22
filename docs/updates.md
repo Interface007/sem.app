@@ -27,6 +27,12 @@ Eine neue APK ist nur noch bei nativen Änderungen nötig.
   nur signierte Manifeste. Der private Schlüssel liegt **nur** auf der NAS
   (Datei, nur lesend in den Container eingebunden) und in Svens Backup —
   nie im Repo, nie im Image, nie in CI.
+* **Schlüssellänge RSA-4096** (`keyid` `main-4096`, Algorithmus bleibt
+  `rsa-v1_5-sha256`, das einzige von expo-updates unterstützte). Das
+  Update-Signing soll nicht schwächer sein als die APK-Signatur (Keystore
+  ebenfalls RSA-4096). Der Server warnt im Log, wenn der geladene Schlüssel
+  kürzer ist. Das Zertifikat geht in den Fingerprint ein
+  (`fingerprint.config.js`): ein Zertifikatswechsel ergibt eine neue Runtime.
 * **Prüfung beim Start** (`checkAutomatically: ON_LOAD`,
   `fallbackToCacheTimeout: 0`): Die App startet sofort mit dem vorhandenen
   Stand, lädt im Hintergrund und nutzt das Update beim nächsten Start.
@@ -135,6 +141,34 @@ Einmalig, ergänzend zu `docs/betrieb-nas.md`:
    korrekt mit `TRUST_PROXY: 'true'`).
 
 3. Container neu erzeugen: `sudo docker compose up -d --force-recreate`.
+
+### Schlüsselpaar erzeugen und wechseln
+
+Nur Sven, lokal; der private Schlüssel gehört weder ins Repo noch ins Image
+noch in CI, und Agents erzeugen keinen:
+
+```sh
+openssl genrsa -out update-signing.pem 4096
+openssl req -x509 -new -key update-signing.pem -sha256 -days 3650 \
+  -subj "/CN=sem.app" -out certificate.pem
+openssl x509 -in certificate.pem -noout -text | grep Public-Key   # 4096 bit
+```
+
+Reihenfolge beim Wechsel:
+
+1. `certificate.pem` nach `apps/mobile/certs/` übernehmen und mergen
+   (neue Runtime durch Zertifikat und `keyid`). Das Image enthält jetzt das
+   Update für die neue Runtime, der Server signiert aber noch mit dem alten
+   Schlüssel – das Update wird erst nach Schritt 2 sinnvoll ausgeliefert.
+2. Neuen Schlüssel als `keys/update-signing.pem` auf der NAS ablegen (Rechte
+   wie oben), alten Schlüssel im Backup behalten, dann
+   `sudo docker compose pull && sudo docker compose up -d --force-recreate`.
+   Zwischen Image und Schlüsseltausch liefert der Server Signaturen, die
+   keine APK prüfen kann; die Zeit klein halten.
+3. Die neue APK (von `android.yml`) einmal installieren. Alte APKs haben eine
+   andere Runtime und bekommen `204`.
+4. Prüfen: Log ohne Warnung zur Schlüssellänge, Manifest-Antwort mit
+   `keyid="main-4096"`.
 
 ## Ausrollen und Prüfen
 

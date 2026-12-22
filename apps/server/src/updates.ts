@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, randomUUID, sign } from 'node:crypto';
+import { createHash, createPrivateKey, randomUUID, sign, type KeyObject } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -38,6 +38,21 @@ const CONTENT_TYPES: Record<string, string> = {
   mp3: 'audio/mpeg',
   mp4: 'video/mp4',
 };
+
+/** Must equal `codeSigningMetadata.keyid` in apps/mobile/app.config.ts (checked by a test). */
+export const SIGNING_KEY_ID = 'main-4096';
+const SIGNING_ALGORITHM = 'rsa-v1_5-sha256';
+const MIN_MODULUS_LENGTH = 4096;
+
+/** Warns (plain text, no key material) if the key is shorter than 4096 bits. */
+export function warnIfWeakKey(key: KeyObject, log: { warn: (message: string) => void }): void {
+  const bits = key.asymmetricKeyDetails?.modulusLength;
+  if (bits === undefined || bits < MIN_MODULUS_LENGTH) {
+    log.warn(
+      `update signing key has ${bits ?? 'unknown'} bits, expected at least ${MIN_MODULUS_LENGTH} (docs/updates.md)`,
+    );
+  }
+}
 
 const base64Url = (buffer: Buffer): string => buffer.toString('base64url');
 
@@ -138,6 +153,7 @@ function baseUrlOf(request: FastifyRequest, configured: string | undefined): str
 }
 
 export function registerUpdateRoutes(app: FastifyInstance, options: UpdateOptions): void {
+  let keyChecked = false;
   app.get(MANIFEST_PATH, async (request, reply) => {
     const headers = UpdateRequestHeaders.safeParse(request.headers);
     if (!headers.success) {
@@ -153,6 +169,10 @@ export function registerUpdateRoutes(app: FastifyInstance, options: UpdateOption
       request.log.warn('update signing key missing or unreadable; serving no update');
       return reply.code(204).send();
     }
+    if (!keyChecked) {
+      keyChecked = true;
+      warnIfWeakKey(key, request.log);
+    }
 
     const manifest = await buildManifest(options.dir, baseUrlOf(request, options.baseUrl));
     if (!manifest || manifest.runtimeVersion !== headers.data['expo-runtime-version']) {
@@ -166,7 +186,7 @@ export function registerUpdateRoutes(app: FastifyInstance, options: UpdateOption
       `--${boundary}\r\n` +
       'Content-Disposition: form-data; name="manifest"\r\n' +
       'Content-Type: application/json; charset=utf-8\r\n' +
-      `expo-signature: sig="${signature}", keyid="main", alg="rsa-v1_5-sha256"\r\n` +
+      `expo-signature: sig="${signature}", keyid="${SIGNING_KEY_ID}", alg="${SIGNING_ALGORITHM}"\r\n` +
       `\r\n${manifestJson}\r\n--${boundary}--\r\n`;
 
     return reply
