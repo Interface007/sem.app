@@ -1,0 +1,17 @@
+diff --git a/android/src/main/java/expo/modules/location/LocationModule.kt b/android/src/main/java/expo/modules/location/LocationModule.kt
+index 342934adad8bcf2f173bbc77505046ce61780a33..9557479d8a30d26081ec72649ad84787304dee0b 100644
+--- a/android/src/main/java/expo/modules/location/LocationModule.kt
++++ b/android/src/main/java/expo/modules/location/LocationModule.kt
+@@ -325,7 +325,11 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
+       if (!shouldUseForegroundService && isMissingBackgroundPermissions()) {
+         throw LocationBackgroundUnauthorizedException()
+       }
+-      if (!AppForegroundedSingleton.isForegrounded && options.foregroundService != null) {
++      // sem.app patch: re-registering a running task only updates its options (setOptions keeps the
++      // running foreground service), so allow it from the background; a new start stays forbidden.
++      if (!AppForegroundedSingleton.isForegrounded && options.foregroundService != null &&
++        !mTaskManager.taskHasConsumerOfClass(taskName, LocationTaskConsumer::class.java)
++      ) {
+         throw ForegroundServiceStartNotAllowedException()
+       }
+ 
