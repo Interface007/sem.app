@@ -12,12 +12,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fastify/static": "10.1.6",
+    "@fastify/static": "11.0.0",
     "@sem/contracts": "workspace:*",
-    "fastify": "5.12.7",
+    "fastify": "5.12.10",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "tsx": "4.23.15"
+    "tsx": "4.23.16"
   }
 }
