@@ -58,7 +58,13 @@ export class SqliteSessionStore implements SessionStore {
   constructor(file: string) {
     if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    this.migrate();
+    try {
+      this.migrate();
+    } catch (error) {
+      // Nobody can call close() on a store whose constructor threw.
+      this.db.close();
+      throw error;
+    }
   }
 
   private migrate(): void {

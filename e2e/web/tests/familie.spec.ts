@@ -83,6 +83,27 @@ test('two positions show two list entries and two markers', async ({ page }) => 
   await expect(page.locator('.maplibregl-ctrl-attrib')).toBeVisible();
 });
 
+test('the map worker starts and requests vector tiles', async ({ page }) => {
+  await mockFamily(page, () => ({ locations: [] }));
+  const tiles = 'https://tiles.openfreemap.org/test/';
+  // Registered last, so these routes win over the ones of `mockFamily`.
+  await page.route(STYLE_URL, (route) =>
+    fulfillJson(route, 200, {
+      version: 8,
+      sources: { test: { type: 'vector', tiles: [`${tiles}{z}/{x}/{y}.pbf`] } },
+      layers: [{ id: 'test', type: 'line', source: 'test', 'source-layer': 'test' }],
+    }),
+  );
+  await page.route(`${tiles}**`, (route) => route.fulfill({ status: 204 }));
+
+  // Only the worker loads vector tiles.
+  const tile = page.waitForRequest((request) => request.url().startsWith(tiles));
+  await page.goto('/familie');
+  await tile;
+
+  await expect(page.getByTestId('family-map-error')).toHaveCount(0);
+});
+
 test('a position of 10 minutes ago is marked as stale', async ({ page }) => {
   await mockFamily(page, () => ({
     locations: [location('anna', 52.52, 13.4, 600), location('sven', 48.14, 11.58)],

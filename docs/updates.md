@@ -75,7 +75,7 @@ fehlt, enthält das Image von `main` kein Update.
 ## Runtime-Version (Fingerprint)
 
 Untersucht mit `expo-updates runtimeversion:resolve --platform android`
-(SDK 57, `@expo/fingerprint` 0.20): Standardmäßig geht die **ganze**
+(zuerst SDK 57, `@expo/fingerprint` 0.20): Standardmäßig geht die **ganze**
 App-Konfiguration in den Fingerprint ein, auch `version` (`APP_VERSION`),
 `android.versionCode` (`ANDROID_VERSION_CODE`) und `extra.gitCommit`. Damit
 hätte jeder Commit eine eigene Runtime-Version und kein Image hätte je zu
@@ -92,6 +92,15 @@ Deshalb `apps/mobile/fingerprint.config.js` mit `sourceSkips`
   (wie im Docker-Build);
 * **anderer** Fingerprint bei anderem `EXPO_PUBLIC_SERVER_URL` – gewollt,
   die Update-URL steckt nativ in der APK.
+
+Mit SDK 58 (`@expo/fingerprint` 0.22) ist nur geprüft, dass `version`,
+`versionCode` und `extra` weiterhin nicht in den Fingerprint-Quellen stehen.
+Die Vergleiche oben (andere Umgebungswerte, vor und nach `expo prebuild`,
+Kopie ohne `.git`) stammen von SDK 57.
+
+**SDK 57 → 58:** Das Update ändert native Abhängigkeiten und damit den
+Fingerprint. Installierte APKs bekommen erst wieder Updates, wenn die neue APK
+installiert ist.
 
 Weiterhin neue Runtime (also neue APK nötig): native Abhängigkeiten,
 Config-Plugins, `app.json`/`app.config.ts` außer Version und `extra`,

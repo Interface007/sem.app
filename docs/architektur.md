@@ -209,7 +209,7 @@ Vorarbeiten im `home`-Repo (dort umzusetzen, nicht in sem.app):
 * Umschalten im Hintergrund: expo-location verbietet
   `startLocationUpdatesAsync` mit Vordergrund-Dienst aus dem Hintergrund
   auch dann, wenn die Aufgabe schon läuft und nur ihre Optionen ersetzt
-  würden. `patches/expo-location@57.0.23.patch` erlaubt genau diesen Fall;
+  würden. `patches/expo-location@58.0.24.patch` erlaubt genau diesen Fall;
   der laufende Dienst bleibt dabei bestehen. Bei jedem Update von
   expo-location prüfen, ob der Patch noch nötig ist und passt.
 
