@@ -4,6 +4,7 @@ import type { FamilyLocation } from '@sem/contracts';
 import { IS_DOM, type DOMProps } from 'expo/dom';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import workerSource from 'maplibre-gl/dist/maplibre-gl-worker.mjs';
 import { useEffect, useRef, useState } from 'react';
 import {
   addMapError,
@@ -25,6 +26,9 @@ export interface FamilyMapProps {
 }
 
 const SINGLE_MARKER_ZOOM = 15;
+
+// The worker ships as its own module; see babel.config.js.
+maplibregl.setWorkerUrl(URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' })));
 
 /**
  * Inside the Android WebView, `html` and `body` have no height, so `100%`
