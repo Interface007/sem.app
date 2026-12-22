@@ -53,7 +53,7 @@ jobs:
       - name: Install agent
         run: |
           if [[ "$AGENT" == "claude" ]]; then
-            npm install -g @anthropic-ai/claude-code@2.1.300
+            npm install -g @anthropic-ai/claude-code@2.1.354
           else
             npm install -g @github/copilot
           fi
